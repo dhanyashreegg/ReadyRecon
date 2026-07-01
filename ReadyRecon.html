@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ready Reckoner </title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f6f9; color: #1a1a2e; min-height: 100vh; }
+
+  .page-header {
+    background: linear-gradient(135deg, #185FA5 0%, #0C447C 100%);
+    padding: 20px 32px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    box-shadow: 0 2px 12px rgba(24,95,165,0.25);
+  }
+  .page-header h1 { color: #fff; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .page-header h1 svg { opacity: 0.9; }
+  .header-sub { color: rgba(255,255,255,0.7); font-size: 13px; margin-top: 2px; }
+
+  .btn-export {
+    background: #fff; color: #185FA5; border: none; border-radius: 8px;
+    padding: 9px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; gap: 7px; transition: background .15s, transform .1s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+  }
+  .btn-export:hover { background: #e8f0fb; transform: translateY(-1px); }
+  .btn-export:active { transform: scale(0.97); }
+
+  .main { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); border-left: 4px solid #185FA5; }
+  .stat-card.green { border-left-color: #27ae60; }
+  .stat-card.amber { border-left-color: #f39c12; }
+  .stat-card.red { border-left-color: #e74c3c; }
+  .stat-card.gray { border-left-color: #7f8c8d; }
+  .stat-label { font-size: 11px; color: #7f8c8d; font-weight: 500; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+  .stat-val { font-size: 24px; font-weight: 700; color: #1a1a2e; }
+
+  .tabs-wrap { background: #fff; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); overflow: hidden; }
+  .tab-bar { display: flex; border-bottom: 1px solid #e8ecf0; background: #f8f9fc; overflow-x: auto; }
+  .tab-btn {
+    padding: 12px 22px; font-size: 13px; font-weight: 500; border: none; background: none;
+    cursor: pointer; color: #666; border-bottom: 3px solid transparent; white-space: nowrap;
+    transition: color .15s, border-color .15s; margin-bottom: -1px;
+  }
+  .tab-btn:hover { color: #185FA5; }
+  .tab-btn.active { color: #185FA5; border-bottom-color: #185FA5; background: #fff; font-weight: 600; }
+
+  .toolbar {
+    display: flex; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #e8ecf0;
+    flex-wrap: wrap; align-items: center; background: #fdfdfd;
+  }
+  .toolbar input[type="text"] {
+    flex: 1; min-width: 200px; height: 36px; padding: 0 12px; font-size: 13px;
+    border: 1px solid #dde2ea; border-radius: 8px; color: #1a1a2e; background: #fff;
+    transition: border-color .15s;
+  }
+  .toolbar input[type="text"]:focus { outline: none; border-color: #185FA5; box-shadow: 0 0 0 3px rgba(24,95,165,0.1); }
+  .toolbar input::placeholder { color: #aab0bb; }
+
+  .btn {
+    height: 36px; padding: 0 14px; font-size: 13px; border: 1px solid #dde2ea;
+    border-radius: 8px; background: #fff; color: #444; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: #f0f4fa; border-color: #b0bec5; }
+  .btn.primary { background: #185FA5; color: #fff; border-color: #185FA5; font-weight: 600; }
+  .btn.primary:hover { background: #0C447C; border-color: #0C447C; }
+  .btn.danger { border-color: #f5c6cb; color: #c0392b; background: #fff; }
+  .btn.danger:hover { background: #fdecea; }
+
+  .add-row-panel {
+    display: none; padding: 14px 16px; background: #f0f5fb; border-bottom: 1px solid #d0dcea;
+    flex-wrap: wrap; gap: 10px; align-items: flex-end;
+  }
+  .add-row-panel.open { display: flex; }
+  .add-row-panel .field { display: flex; flex-direction: column; gap: 4px; }
+  .add-row-panel .field label { font-size: 11px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.3px; }
+  .add-row-panel .field input,
+  .add-row-panel .field select {
+    height: 32px; padding: 0 8px; font-size: 12px; border: 1px solid #ccd4df;
+    border-radius: 6px; background: #fff; color: #1a1a2e; width: 130px;
+  }
+
+  .col-add-panel {
+    display: none; padding: 12px 16px; background: #f0f5fb; border-bottom: 1px solid #d0dcea;
+    gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  .col-add-panel.open { display: flex; }
+  .col-add-panel input, .col-add-panel select {
+    height: 34px; padding: 0 10px; font-size: 13px; border: 1px solid #ccd4df;
+    border-radius: 8px; background: #fff; color: #1a1a2e;
+  }
+  .col-add-panel input { width: 200px; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  thead tr { background: #f0f4fa; }
+  th {
+    padding: 10px 12px; text-align: left; font-weight: 600; font-size: 11px;
+    color: #556; border-bottom: 1px solid #e0e6ed; white-space: nowrap;
+    cursor: pointer; user-select: none; position: relative;
+  }
+  th:hover { color: #185FA5; background: #e8f0fb; }
+  th .del-col { opacity: 0; font-size: 10px; color: #c0392b; cursor: pointer; margin-left: 4px; font-weight: 700; }
+  th:hover .del-col { opacity: 1; }
+  td {
+    padding: 8px 12px; border-bottom: 1px solid #eef0f4; color: #2c2c3e;
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f5f8ff; }
+  tr:nth-child(even) td { background: #fafbfd; }
+  tr:nth-child(even):hover td { background: #f0f5ff; }
+
+  .badge {
+    display: inline-block; padding: 3px 9px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .b-must    { background: #d5f0e0; color: #1d7a44; }
+  .b-good    { background: #fef3d7; color: #8a5f00; }
+  .b-limited { background: #ddeeff; color: #1558a0; }
+  .b-no      { background: #fde8e8; color: #a33030; }
+  .b-pln     { background: #ebebeb; color: #555; }
+  .b-fna     { background: #ede9fc; color: #5a36b0; }
+  .b-mef     { background: #fce8f0; color: #9c2960; }
+  .b-nme     { background: #d8f5ec; color: #0d6b50; }
+  .b-dash    { background: #fff0db; color: #7a4a00; }
+  .b-impl    { background: #c8f7d8; color: #145c2e; border: 1px solid #a0d9b8; }
+  .b-nouc    { background: #fddada; color: #962020; border: 1px solid #f0b0b0; }
+  .b-pend    { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
+  .b-na      { background: #e2e3e5; color: #383d41; border: 1px solid #c6c8ca; }
+  .b-feat    { background: #cfe2ff; color: #084298; }
+  .b-int     { background: #d3d3d3; color: #333; }
+  .b-def     { background: #d4edda; color: #155724; }
+  .b-exp     { background: #ffe5b4; color: #7a4a00; }
+  .b-tag     { background: #e0d4f7; color: #4a2080; }
+
+  .edit-cell { cursor: pointer; border-bottom: 1px dashed #b0bec5; transition: color .12s, border-color .12s; }
+  .edit-cell:hover { color: #185FA5; border-bottom-color: #185FA5; }
+
+  select.status-sel {
+    font-size: 11px; height: 28px; padding: 0 6px; border: 1px solid #ccd4df;
+    border-radius: 6px; cursor: pointer; min-width: 160px; font-weight: 600;
+    background: #fff; color: #333;
+  }
+  select.status-sel:focus { outline: none; }
+  select.status-sel.s-implemented { background: #d5f0e0; color: #1d7a44; border-color: #a0d9b8; }
+  select.status-sel.s-nousecase   { background: #fde8e8; color: #a33030; border-color: #f0b0b0; }
+  select.status-sel.s-suggested   { background: #ddeeff; color: #1558a0; border-color: #99c2ee; }
+  select.status-sel.s-notapplicable { background: #e2e3e5; color: #383d41; border-color: #c6c8ca; }
+
+  .pg-bar {
+    display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+    border-top: 1px solid #e8ecf0; background: #fdfdfd; font-size: 12px; color: #777;
+  }
+  .pg-bar .pg-info { flex: 1; text-align: center; }
+  .pg-bar select { height: 28px; padding: 0 6px; font-size: 12px; border: 1px solid #dde2ea; border-radius: 6px; background: #fff; color: #333; cursor: pointer; }
+  .pg-bar button { height: 28px; padding: 0 10px; font-size: 12px; }
+
+  .del-row-btn { height: 26px; padding: 0 8px; font-size: 11px; display:inline-flex; align-items:center; justify-content:center; }
+  
+  @media (max-width: 768px) {
+    .main { padding: 16px; }
+    .page-header { padding: 16px; }
+    .stat-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div>
+    <h1>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      Ready Reckoner
+    </h1>
+    <div class="header-sub">May 2026 Update — 3 sheets, all features</div>
+  </div>
+  <button class="btn-export" onclick="exportXLSX()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Download Excel
+  </button>
+</div>
+
+<div class="main">
+  <div class="tabs-wrap">
+    <div class="tab-bar" id="tabBar"></div>
+
+    <div class="toolbar">
+      <input type="text" id="searchBox" placeholder="🔍  Search features, methods, keywords…" oninput="applyFilters()">
+      <button class="btn primary" onclick="toggleAddRow()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add row
+      </button>
+      <button class="btn" onclick="toggleAddCol()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg>
+        Add column
+      </button>
+      <button class="btn" onclick="clearSearch()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        Clear
+      </button>
+    </div>
+
+    <div class="add-row-panel" id="addRowPanel">
+      <div id="addRowFields" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;"></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px">
+        <button class="btn primary" onclick="commitAddRow()">Add row</button>
+        <button class="btn" onclick="toggleAddRow()">Cancel</button>
+      </div>
+    </div>
+
+    <div class="col-add-panel" id="colAddPanel">
+      <input type="text" id="newColName" placeholder="New column name…">
+      <select id="newColPos">
+        <option value="end">Add at end</option>
+        <option value="2">After column 1</option>
+        <option value="3">After column 2</option>
+        <option value="4">After column 3</option>
+      </select>
+      <button class="btn primary" onclick="commitAddCol()">Add column</button>
+      <button class="btn" onclick="toggleAddCol()">Cancel</button>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="pg-bar">
+      <button class="btn" onclick="changePage(-1)">&#8592; Prev</button>
+      <span class="pg-info" id="pgInfo"></span>
+      <button class="btn" onclick="changePage(1)">Next &#8594;</button>
+      <select onchange="pageSize=this.value==='All'?'All':+this.value; currentPage=0; render();">
+        <option value="25">25 / page</option>
+        <option value="50" selected>50 / page</option>
+        <option value="100">100 / page</option>
+        <option value="All">Show all</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATUS_OPTS = ['', 'Implemented', 'No Use Case', 'Suggested', 'Not Applicable'];
+
+const RAW = {
+  "Method Features": {
+    cols: ["Method","Feature Name","Availability","Standard","Custom","S2S","Lending","Ecommerce","Travel","Gaming","Investments","DMT","Insurance","OTT","Government","Cross Borders - Export","Cross Borders - Import","Others","Implementation Status"],
+    rows: [
+["Cards","Dynamic routing","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Limited Usecase","Must have","Must have","Must have","Must have","Product Limitation","Product Limitation","Must have",""],
+["Cards","≥ 2 Terminals","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Limited Usecase","Must have","Must have","Must have","Must have","Product Limitation","Product Limitation","Must have",""],
+["Cards","Native OTP","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Must have","Must have","Must have","Must have","Limited Usecase","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Cards","Tokenization through saved cards","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Must have","Limited Usecase","Good to have","Good to have","Must have","Must have","Must have","Must have","Must have",""],
+["Cards","PAR APIs","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Must have","Must have","Good to have","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Limited Usecase","Good to have","Good to have","No Usecase",""],
+["Cards","CVV less flow (Amex,Visa)","Default","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Must have","Limited Usecase","Limited Usecase","Good to have","Must have","Must have","Must have","Must have","Must have",""],
+["Cards","CVV less flow (MC)","Experiment","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Must have","Limited Usecase","Limited Usecase","Good to have","Must have","Must have","Must have","Must have","Must have",""],
+["Cards","Issuer Tokenisation","Internal request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Must have","Must have","Must have","Limited Usecase","No Usecase","Good to have","Must have","Limited Usecase","No Usecase","Must have","No Usecase",""],
+["Cards","BEPG - Rupay","Default","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Must have","Must have","Must have","Limited Usecase","Good to have","Good to have","Must have","Good to have","No Usecase","Must have","No Usecase",""],
+["Cards","SR on Merchant Dashboard","Tag","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Limited Usecase","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Cards","Gateway Error Code","Default","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Must have",""],
+["Cards","s2s without cards","Feature Request","No use case","No use case","Merchant Effort Required","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase",""],
+["Cards","MOTO Payments","Feature Request","Feature NA","Feature NA","Merchant Effort Required","No Usecase","Good to have","Good to have","Limited Usecase","Limited Usecase","No Usecase","No Usecase","Good to have","No Usecase","Limited Usecase","Limited Usecase","No Usecase",""],
+["Cards","Debit Card EMI (HDFC, KKBK, INDB)","Internal request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","No Usecase","Must have","Must have","Good to have","Limited Usecase","Limited Usecase","Must have","Good to have","Must have","Good to have","Good to have","Limited Usecase",""],
+["Cards Recurring","Hitachi Terminal","Default","No Merchant Effort","No Merchant Effort","No Merchant Effort","Limited Usecase","Must have","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase","Must have","Must have","Limited Usecase","Must have","Must have","Must have",""],
+["Cards Recurring","SI Hub Whitelisting","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Limited Usecase","Must have","No Usecase","Limited Usecase","Limited Usecase","No Usecase","Must have","Must have","Limited Usecase","Must have","Must have","Must have",""],
+["Cards Recurring","SR on Merchant Dashboard","Tag","No Merchant Effort","No Merchant Effort","No Merchant Effort","Limited Usecase","Must have","No Usecase","Limited Usecase","Limited Usecase","No Usecase","Must have","Must have","Limited Usecase","Must have","Must have","Must have",""],
+["Cards Recurring","Tokenisation (Rzp as TR)","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Must have","No Usecase","Limited Usecase","Limited Usecase","No Usecase","Must have","Must have","Limited Usecase","Must have","Must have","Must have",""],
+["Cards Recurring","Limiting Payment instrument on checkout","Experiment","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase",""],
+["UPI/QR","QR on Checkout (Static QR)","Default","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","No Usecase","Must have","Must have",""],
+["UPI/QR","QR via APIs (S2S + Dynamic QR)","Default","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Must have","Product Limitation","Must have","Must have","Must have","Must have","No Usecase","Must have","Must have",""],
+["UPI/QR","Dynamic routing","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","No Usecase","Must have","Must have",""],
+["UPI/QR","Validate VPA","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","No Usecase","Must have","Must have",""],
+["UPI/QR","Rupay CC on UPI","Default","No Merchant Effort","No Merchant Effort","No Merchant Effort","No Usecase","Must have","Must have","Good to have","No Usecase","Must have","Good to have","Must have","Must have","No Usecase","Good to have","No Usecase",""],
+["UPI/QR","Saved VPA","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Must have","Must have","Must have","Must have","Must have","Must have","Good to have","Must have","Must have","No Usecase","Good to have","Must have",""],
+["UPI/QR","Gpay half page SDK","Internal request","Merchant Effort Required","Merchant Effort Required","No use case","Good to have","Must have","Good to have","Good to have","Good to have","Must have","Good to have","Must have","Must have","No Usecase","Good to have","No Usecase",""],
+["UPI/QR","UPI turbo","Internal request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Good to have","Must have","Must have","Good to have","Must have","Good to have","No Usecase","Good to have","No Usecase",""],
+["UPI/QR","≥ 2 Terminals","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","No Usecase","Must have","Must have",""],
+["UPI/QR","Gateway Error codes","Default","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Must have",""],
+["UPI/QR","SR on Merchant Dashboard","Tag","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","No Usecase","Must have","Must have",""],
+["UPI Autopay","Dynamic routing","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Good to have","No Usecase","Must have","Must have",""],
+["UPI Autopay","QR on Checkout - Desktop only","Default","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Good to have","No Usecase","Limited Usecase","Good to have","No Usecase","Good to have","Good to have","Limited Usecase","No Usecase","Good to have","Good to have",""],
+["UPI Autopay","UPI Intent - Android SDK","Experiment","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Must have","Good to have","No Usecase","Limited Usecase","Good to have","No Usecase","Must have","Must have","Limited Usecase","No Usecase","Good to have","Must have",""],
+["UPI Autopay","Saved VPA","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Must have","Must have","Must have","Limited Usecase","Must have","No Usecase","Must have","Must have","Limited Usecase","No Usecase","Must have","Must have",""],
+["UPI Autopay","Dedicated terminal","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","No Usecase","Limited Usecase","Must have","No Usecase","Must have","Must have","Limited Usecase","No Usecase","Good to have","Must have",""],
+["UPI Autopay","NPCI Error codes","Internal request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Must have","Must have","No Usecase","Limited Usecase","Must have","No Usecase","Must have","Must have","Limited Usecase","No Usecase","Good to have","No Usecase",""],
+["UPI Autopay","SR on Merchant Dashboard","Tag","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","No Usecase","Limited Usecase","Must have","No Usecase","Must have","Must have","Limited Usecase","No Usecase","Must have","Must have",""],
+["Net Banking","Direct Terminals","Default","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Good to have","Must have","Must have","Must have","No Usecase","Must have","Must have",""],
+["Net Banking","SR on Merchant Dashboard","Tag","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Good to have","Must have","Must have","Good to have","No Usecase","Must have","Must have",""],
+["Net Banking","Gateway Error Code","Default","Merchant Effort Required","Merchant Effort Required","No Merchant Effort","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","No Usecase","Good to have","Must have",""],
+["Emandate","Direct Terminals (CUG)","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Limited Usecase","No Usecase","No Usecase","No Usecase","Good to have","No Usecase","Limited Usecase","No Usecase","Limited Usecase","No Usecase","Limited Usecase","Must have",""],
+["Emandate","Expose UMRN","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Limited Usecase","No Usecase","No Usecase","Good to have","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase","Good to have","No Usecase",""],
+["Emandate","Upload batch using UMRN","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Good to have","No Usecase","No Usecase","Good to have","No Usecase","Good to have","Good to have","Limited Usecase","No Usecase","Limited Usecase","No Usecase",""],
+["Emandate","SR on Merchant Dashboard","Tag","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Limited Usecase","No Usecase","No Usecase","Good to have","No Usecase","Must have","Limited Usecase","Limited Usecase","No Usecase","Must have","Must have",""],
+["BNPL & Cardless","Provider Level Terminals","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","No Usecase","Must have","Must have","No Usecase","No Usecase","No Usecase","Good to have","Must have","Limited Usecase","No Usecase","Limited Usecase","No Usecase",""],
+["BNPL & Cardless","Eligibility APIs","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","No Usecase","Must have","Must have","No Usecase","No Usecase","No Usecase","Limited Usecase","Must have","Limited Usecase","No Usecase","Limited Usecase","No Usecase",""],
+["Smart Collect","Default expiry","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Limited Usecase","Limited Usecase","No Usecase","Good to have","No Usecase","Good to have","Limited Usecase","Good to have","No Usecase","Limited Usecase","Must have",""],
+["Smart Collect","Configurable expiry","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Limited Usecase","Limited Usecase","No Usecase","Good to have","No Usecase","Good to have","Limited Usecase","Good to have","No Usecase","Limited Usecase","Must have",""]
+    ]
+  },
+  "Product Features": {
+    cols: ["Product","Feature Name","Availability","Standard","Custom","S2S","Lending","Ecommerce","Travel/OTA","Gaming","Investments","DMT","Insurance","OTT","Government","Others","Implementation Status"],
+    rows: [
+["Merchant Checkout","Retry Disable","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Good to have",""],
+["Merchant Checkout","Contact optional","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase",""],
+["Merchant Checkout","Manual / Auto Capture","Dashboard Setting","Dashboard Config","Dashboard Config","Dashboard Config","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Merchant Checkout","Late Auth / Capture Timeout","Dashboard Setting","Dashboard Config","Dashboard Config","Dashboard Config","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Merchant Checkout","Manual / Auto Refund","Dashboard Setting","Dashboard Config","Dashboard Config","Dashboard Config","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Route","Direct Transfer","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase",""],
+["Route","Route code support","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase",""],
+["Route","Penny drop","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","No Usecase","Good to have","No Usecase","Good to have","Good to have","Limited Usecase","Good to have","Limited Usecase","Good to have","No Usecase",""],
+["Route","Refund from LA","Dashboard Setting","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Must have","Must have","No Usecase","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Route","No Doc KYC","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase",""],
+["Smart Collect","Bank Transfer on Std Checkout","Feature Request","No Merchant Effort","No use case","No use case","Good to have","Good to have","Limited Usecase","Limited Usecase","Good to have","Good to have","Good to have","Limited Usecase","Limited Usecase","Must have",""],
+["Smart Collect","TPV","Feature Request","Feature NA","Feature NA","Merchant Effort Required","Limited Usecase","No Usecase","No Usecase","No Usecase","Must have","No Usecase","No Usecase","No Usecase","No Usecase","Limited Usecase",""],
+["Smart Collect","Smart Collect APIs","Default","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Good to have","Good to have","Limited Usecase","Limited Usecase","Good to have","Good to have","Good to have","Limited Usecase","Limited Usecase","Must have",""],
+["Optimizer","Enable Optimizer","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Good to have","Must have",""],
+["Optimizer","Payment Gateway provider addition/setup","Default","Dashboard Config","Dashboard Config","Dashboard Config","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Optimizer","Default Rule configuration","Default","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Good to have","Good to have",""],
+["Optimizer","Priority based routing","Default","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Good to have","Good to have",""],
+["Optimizer","Expose gateway provider","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Good to have","Good to have",""],
+["Optimizer","Smart Routing","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Good to have","Good to have",""],
+["Optimizer","Optimizer single view reconciliation","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["UPI / QR Codes","Qr code - feature","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Good to have","Good to have","Good to have","No Usecase","Good to have","Good to have","Good to have","Must have","Must have",""],
+["UPI / QR Codes","Image Content","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Good to have","Good to have","Good to have","No Usecase","Good to have","Good to have","Good to have","Good to have","Must have",""],
+["UPI / QR Codes","Terminal - UPI","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Good to have","Good to have","Good to have","Must have","Good to have","Good to have","Good to have","Must have","Must have",""],
+["UPI / QR Codes","Validate VPA","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Must have","Good to have","Good to have","Good to have","Must have","Good to have","Must have",""],
+["UPI / QR Codes","Save VPA","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Good to have","Must have","Must have","Must have","Good to have","Good to have","Good to have","Must have","Good to have","Must have",""],
+["Cards - Tokenisation","Bin check API","Feature Request","No use case","Merchant Effort Required","Merchant Effort Required","Must have","Good to have","Good to have","Good to have","No Usecase","Good to have","Good to have","Must have","Limited Usecase","Must have",""],
+["Cards - Tokenisation","Rzp as TR","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Must have","Must have","Must have","Must have","No Usecase","Must have","Good to have","Must have","Must have","Must have",""],
+["Cards - Tokenisation","Native OTP","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Must have","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Must have","Must have",""],
+["Cards - Tokenisation","3ds - International / domestic","Feature Request","No Merchant Effort","No Merchant Effort","Merchant Effort Required","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Good to have",""],
+["Payment Links","New PL","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have",""],
+["Payment Links","Batch PL","Feature Request","Dashboard Config","Dashboard Config","Dashboard Config","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Good to have",""],
+["Payment Links","Reference Field Mandatory","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase",""],
+["Settlements","On Demand","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Good to have",""],
+["Settlements","Early Settlements","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Good to have",""],
+["Settlements","T+0 Settlement","Internal request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Good to have",""],
+["Recurring","Enable recurring","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Must have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Good to have","Must have",""],
+["Recurring","UPI Autopay","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Must have","Good to have","Good to have","Good to have","Must have","Good to have","Good to have","Good to have","Good to have","Must have",""],
+["Recurring","CAW on DC","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Must have","Good to have","Good to have","Good to have","No Usecase","Good to have","Good to have","Good to have","Good to have","Good to have",""],
+["Recurring","SI Hub - cards","Feature Request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Must have","Good to have","Good to have","Good to have","No Usecase","Good to have","Good to have","Good to have","Good to have","Must have",""],
+["Subscriptions","Enable subscription","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Good to have","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Good to have","Must have",""],
+["s2s","Enable s2s","Feature Request","No use case","No use case","Merchant Effort Required","Good to have","Good to have","Good to have","Good to have","Limited Usecase","Good to have","Good to have","Good to have","Good to have","Must have",""],
+["s2s","OTP Flow","Feature Request","No use case","No use case","Merchant Effort Required","Must have","Must have","Must have","Must have","No Usecase","Must have","Must have","Must have","Must have","Must have",""],
+["Juspay","Sub-merchant Onboarding","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Juspay","Integration Type - S2S Redirect","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have",""],
+["Refunds","Refund in Authorized state","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","No Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase",""],
+["Refunds","Instant Refunds","Internal request","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase","Limited Usecase",""],
+["Refunds","Show refund status on Dashboard","Feature Request","No Merchant Effort","No Merchant Effort","No Merchant Effort","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Must have","Limited Usecase",""],
+["Affordability","Eligibility APIs","Feature Request","No Merchant Effort","Merchant Effort Required","Merchant Effort Required","No Usecase","Must have","Must have","Limited Usecase","No Usecase","Good to have","Must have","Must have","Good to have","Good to have",""],
+["Affordability Widget","Affordability","Default","Merchant Effort Required","Merchant Effort Required","Merchant Effort Required","Limited Usecase","Good to have","Good to have","Good to have","No Usecase","Good to have","Good to have","Good to have","Limited Usecase","Limited Usecase",""],
+["Magic Checkout","One_cc_merchant_dashboard","Internal request","No Merchant Effort","No Merchant Effort","Merchant Effort Required","No Usecase","Must have","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase",""],
+["Magic Checkout","One_click_checkout","Internal request","No Merchant Effort","No Merchant Effort","Merchant Effort Required","No Usecase","Must have","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase","No Usecase",""]
+    ]
+  },
+  "Integration Best Practices": {
+    cols: ["Method or Product","Feature Name","Sub-feature","Availability","Standard","Custom","S2S","Implementation Status"],
+    rows: [
+["PG","Orders API","","Merchant effort","Must have","Must have","Must have",""],
+["PG","Verify Signature","","Merchant effort","Must have","Must have","Must have",""],
+["PG","Callback URL","","Merchant effort","Must have","Must have","Must have",""],
+["PG","Webhooks*","payment.captured","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["PG","Webhooks*","payment.failed","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["PG","Webhooks*","refund.processed","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["PG","Handler Functions","","Merchant effort","Good to have","Good to have","No Usecase",""],
+["PG","Fetch APIs","","Merchant effort","Must have","Must have","Must have",""],
+["PG","Payment Error Codes","","Merchant effort","Must have","Must have","Must have",""],
+["PG","Capture Settings","","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["PG","Payment processing on checkout (late auth)","","Merchant effort","Must have","Must have","Must have",""],
+["Downtime Tracking","Downtime APIs","","Feature flag, Merchant effort","Must have","Must have","Must have",""],
+["Downtime Tracking","Downtime webhooks","","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["Downtime Tracking","Downtime Dashboard","","Dashboard Feature","Must have","Must have","Must have",""],
+["UPI","Validate VPA","","Feature flag, Merchant effort","No Usecase","Must have","Must have",""],
+["Recurring","Webhooks*","token.confirmed","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["Recurring","Webhooks*","payment.captured","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["Recurring","Webhooks*","token.cancelled / token.rejected","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["Recurring","Capture Settings","> 2 days","Dashboard config, Merchant effort","Must have","Must have","Must have",""],
+["Recurring","Fetch APIs","","Merchant effort","Must have","Must have","Must have",""],
+["Recurring","BIN APIs","","Feature flag, Merchant effort","Must have","Must have","Must have",""],
+["Recurring","Tokenization Feature Flags","","Feature flag","Must have","Must have","Must have",""],
+["Recurring","UPI Autopay","Dedicated upi_icici terminal","Terminal Procurement","Must have","Must have","Must have",""],
+["Recurring","Cards SI","Enabling SI Hub","Feature flag, Internal Request","Must have","Must have","Must have",""],
+["BNPL / Cardless EMI","Eligibility APIs","","Feature flag, Merchant effort","No Usecase","Must have","Must have",""],
+["Cards","Tokenization APIs","","Feature flag, Merchant effort","No Usecase","Must have","Must have",""],
+["Optimizer","Expose Gateway Provider","","Feature flag, Merchant effort","Must have","Must have","Must have",""]
+    ]
+  }
+};
+
+
+// ── DATA INIT ─────────────────────────────────────────────────────────────────
+// Rows are plain JS objects keyed by COLUMN NAME (never by index).
+// { _id: 1, "Method": "Cards", "Feature Name": "Dynamic routing", ... }
+// Column add/delete only touches the cols[] array — row objects are untouched.
+// Status changes write to row["Implementation Status"] — immune to reordering.
+
+let _uid = 1;
+let data = {};
+
+Object.keys(RAW).forEach(function(t) {
+  var cols = RAW[t].cols.slice();          // copy of column names array
+  var rows = RAW[t].rows.map(function(arr) {
+    var obj = { _id: _uid++ };
+    cols.forEach(function(colName, i) {
+      obj[colName] = (arr[i] != null) ? String(arr[i]) : '';
+    });
+    return obj;
+  });
+  data[t] = { cols: cols, rows: rows };
+});
+
+var tabNames    = Object.keys(RAW);
+var currentTab  = 0;
+var sortColIdx  = -1;
+var sortDir     = 1;
+var currentPage = 0;
+var pageSize    = 50;
+var filteredRows = [];   // always shallow refs into data[t].rows
+
+var STATUS_OPTS_LIST = ['', 'Implemented', 'No Use Case', 'Suggested', 'Not Applicable'];
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function init() {
+  var bar = document.getElementById('tabBar');
+  bar.innerHTML = tabNames.map(function(n, i) {
+    return '<button class="tab-btn' + (i===0?' active':'') + '" onclick="switchTab(' + i + ')">' + n + '</button>';
+  }).join('');
+  switchTab(0);
+}
+
+function switchTab(i) {
+  currentTab  = i;
+  sortColIdx  = -1;
+  sortDir     = 1;
+  currentPage = 0;
+  document.querySelectorAll('.tab-btn').forEach(function(b, j) {
+    b.classList.toggle('active', i === j);
+  });
+  document.getElementById('searchBox').value = '';
+  buildAddRowForm();
+  applyFilters();
+}
+
+// ── FILTER ────────────────────────────────────────────────────────────────────
+function applyFilters() {
+  var tabKey = tabNames[currentTab];
+  var cols   = data[tabKey].cols;
+  var rows   = data[tabKey].rows;
+  var search = document.getElementById('searchBox').value.toLowerCase().trim();
+
+  filteredRows = rows.filter(function(row) {
+    if (!search) return true;
+    return cols.some(function(c) {
+      return (row[c] || '').toLowerCase().indexOf(search) !== -1;
+    });
+  });
+
+  if (sortColIdx >= 0) {
+    var sortKey = cols[sortColIdx] || '';
+    filteredRows = filteredRows.slice().sort(function(a, b) {
+      var av = (a[sortKey] || '').toLowerCase();
+      var bv = (b[sortKey] || '').toLowerCase();
+      if (av < bv) return -sortDir;
+      if (av > bv) return  sortDir;
+      return 0;
+    });
+  }
+
+  currentPage = 0;
+  render();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  var tabKey = tabNames[currentTab];
+  var cols   = data[tabKey].cols;
+  var ps     = (pageSize === 'All') ? filteredRows.length : +pageSize;
+  var start  = currentPage * (ps || 1);
+  var end    = (pageSize === 'All') ? filteredRows.length : start + ps;
+  var page   = filteredRows.slice(start, end);
+
+  // ── thead: built entirely with createElement, zero innerHTML ──────────────
+  var thead = document.getElementById('thead');
+  thead.innerHTML = '';
+  var htr = document.createElement('tr');
+
+  cols.forEach(function(colName, ci) {
+    var th = document.createElement('th');
+    th.className = 'sortable';
+    th.style.minWidth = (ci < 2 ? 130 : 80) + 'px';
+
+    // sort label
+    var lbl = document.createElement('span');
+    lbl.textContent = colName + (sortColIdx === ci ? (sortDir === 1 ? ' \u2191' : ' \u2193') : '');
+    lbl.style.cursor = 'pointer';
+    lbl.addEventListener('click', (function(idx) {
+      return function(e) { e.stopPropagation(); doSort(idx); };
+    })(ci));
+
+    // delete-col button
+    var x = document.createElement('span');
+    x.className = 'del-col';
+    x.title     = 'Delete column: ' + colName;
+    x.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    x.addEventListener('click', (function(cn) {
+      return function(e) { e.stopPropagation(); deleteCol(cn); };
+    })(colName));
+
+    th.appendChild(lbl);
+    th.appendChild(x);
+    thead.appendChild || htr.appendChild(th);  // always htr
+    htr.appendChild(th);
+  });
+
+  var thAct = document.createElement('th');
+  thAct.textContent = 'Action';
+  thAct.style.width = '70px';
+  htr.appendChild(thAct);
+  thead.appendChild(htr);
+
+  // ── tbody ─────────────────────────────────────────────────────────────────
+  var tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  page.forEach(function(row) {
+    var tr = document.createElement('tr');
+
+    cols.forEach(function(colName) {
+      var td  = document.createElement('td');
+      var val = (row[colName] != null) ? row[colName] : '';
+
+      if (colName === 'Implementation Status') {
+        var sel = document.createElement('select');
+        sel.className = 'status-sel ' + statusClass(val);
+
+        STATUS_OPTS_LIST.forEach(function(s) {
+          var opt = document.createElement('option');
+          opt.value       = s;
+          opt.textContent = s;
+          opt.selected    = (val === s);
+          sel.appendChild(opt);
+        });
+
+        // closure captures row object by reference — never an index
+        sel.addEventListener('change', (function(r, cn) {
+          return function() {
+            r[cn] = this.value;
+            this.className = 'status-sel ' + statusClass(this.value);
+          };
+        })(row, colName));
+
+        td.appendChild(sel);
+
+      } else {
+        var span = document.createElement('span');
+        span.className   = 'edit-cell badge ' + badgeClass(val);
+        span.textContent = val;
+        span.addEventListener('dblclick', (function(r, cn, sp) {
+          return function() { editCell(r, cn, sp); };
+        })(row, colName, span));
+        td.appendChild(span);
+      }
+
+      tr.appendChild(td);
+    });
+
+    // Del button
+    var tdD = document.createElement('td');
+    var btn = document.createElement('button');
+    btn.className   = 'btn danger del-row-btn';
+    btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+    btn.addEventListener('click', (function(id) {
+      return function() { deleteRow(id); };
+    })(row._id));
+    tdD.appendChild(btn);
+    tr.appendChild(tdD);
+
+    tbody.appendChild(tr);
+  });
+
+  // pagination
+  var total  = filteredRows.length;
+  var pages  = Math.ceil(total / (ps || 1));
+  var from   = total === 0 ? 0 : Math.min(start + 1, total);
+  var to     = Math.min(end, total);
+  document.getElementById('pgInfo').textContent =
+    from + '\u2013' + to + ' of ' + total + ' rows' +
+    (pages > 1 ? ' \u00b7 page ' + (currentPage + 1) + ' of ' + pages : '');
+}
+
+// ── SORT ──────────────────────────────────────────────────────────────────────
+function doSort(ci) {
+  if (sortColIdx === ci) { sortDir *= -1; }
+  else { sortColIdx = ci; sortDir = 1; }
+  applyFilters();
+}
+
+function changePage(d) {
+  var ps    = (pageSize === 'All') ? filteredRows.length : +pageSize;
+  var pages = Math.ceil(filteredRows.length / (ps || 1));
+  currentPage = Math.max(0, Math.min(pages - 1, currentPage + d));
+  render();
+}
+
+function clearSearch() {
+  document.getElementById('searchBox').value = '';
+  applyFilters();
+}
+
+// ── BADGE / STATUS HELPERS ────────────────────────────────────────────────────
+function badgeClass(v) {
+  var map = {
+    'Must have':'b-must','Good to have':'b-good','Limited Usecase':'b-limited',
+    'No Usecase':'b-no','Product Limitation':'b-pln','Feature NA':'b-fna',
+    'Merchant Effort Required':'b-mef','No Merchant Effort':'b-nme',
+    'Dashboard Config':'b-dash','Dashboard Setting':'b-dash',
+    'Implemented':'b-impl','No Use Case':'b-nouc','Suggested':'b-pend',
+    'Not Applicable':'b-na','No use case':'b-no','Feature Request':'b-feat',
+    'Internal request':'b-int','Default':'b-def','Experiment':'b-exp','Tag':'b-tag',
+    'Merchant effort':'b-mef','Dashboard Feature':'b-dash',
+    'Dashboard config, Merchant effort':'b-dash',
+    'Feature flag, Merchant effort':'b-feat','Feature flag':'b-feat',
+    'Feature flag, Internal Request':'b-int','Terminal Procurement':'b-pln'
+  };
+  return map[(v || '').trim()] || '';
+}
+
+function statusClass(v) {
+  var m = {
+    'Implemented':'s-implemented',
+    'No Use Case':'s-nousecase',
+    'Suggested':'s-suggested',
+    'Not Applicable':'s-notapplicable'
+  };
+  return m[v] || '';
+}
+
+// ── EDIT CELL ─────────────────────────────────────────────────────────────────
+function editCell(row, colName, span) {
+  var inp = document.createElement('input');
+  inp.value = row[colName] || '';
+  inp.style.cssText = 'font-size:12px;height:26px;padding:0 6px;border:1.5px solid #185FA5;border-radius:5px;width:100%;min-width:80px;background:#fff;color:#1a1a2e;';
+  span.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  function commit() { row[colName] = inp.value; applyFilters(); }
+  inp.addEventListener('blur', commit);
+  inp.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter')  inp.blur();
+    if (e.key === 'Escape') applyFilters();
+  });
+}
+
+// ── DELETE ROW ────────────────────────────────────────────────────────────────
+function deleteRow(id) {
+  var tabKey = tabNames[currentTab];
+  data[tabKey].rows = data[tabKey].rows.filter(function(r) { return r._id !== id; });
+  applyFilters();
+}
+
+// ── DELETE COL ────────────────────────────────────────────────────────────────
+// Only removes colName from cols[] — row objects are untouched.
+// Implementation Status value lives at row["Implementation Status"] forever.
+function deleteCol(colName) {
+  var tabKey = tabNames[currentTab];
+  data[tabKey].cols = data[tabKey].cols.filter(function(c) { return c !== colName; });
+  buildAddRowForm();
+  applyFilters();
+}
+
+// ── ADD ROW ───────────────────────────────────────────────────────────────────
+function buildAddRowForm() {
+  var cols = data[tabNames[currentTab]].cols;
+  document.getElementById('addRowFields').innerHTML = cols.map(function(c, i) {
+    if (c === 'Implementation Status') {
+      return '<div class="field"><label>' + c + '</label>' +
+             '<select id="nrf_' + i + '">' +
+             STATUS_OPTS_LIST.map(function(s) { return '<option>' + s + '</option>'; }).join('') +
+             '</select></div>';
+    }
+    return '<div class="field"><label>' + c + '</label>' +
+           '<input id="nrf_' + i + '" type="text" placeholder="' + c + '"></div>';
+  }).join('');
+}
+
+function toggleAddRow() {
+  document.getElementById('addRowPanel').classList.toggle('open');
+  document.getElementById('colAddPanel').classList.remove('open');
+}
+
+function commitAddRow() {
+  var tabKey = tabNames[currentTab];
+  var cols   = data[tabKey].cols;
+  var obj    = { _id: _uid++ };
+  cols.forEach(function(c, i) {
+    var el = document.getElementById('nrf_' + i);
+    obj[c] = el ? el.value : '';
+  });
+  data[tabKey].rows.push(obj);
+  document.getElementById('addRowPanel').classList.remove('open');
+  applyFilters();
+}
+
+// ── ADD COL ───────────────────────────────────────────────────────────────────
+function toggleAddCol() {
+  document.getElementById('colAddPanel').classList.toggle('open');
+  document.getElementById('addRowPanel').classList.remove('open');
+}
+
+function commitAddCol() {
+  var name = document.getElementById('newColName').value.trim();
+  if (!name) return;
+  var tabKey  = tabNames[currentTab];
+  var posVal  = document.getElementById('newColPos').value;
+  var colLen  = data[tabKey].cols.length;
+  var idx     = (posVal === 'end') ? colLen : Math.min(parseInt(posVal, 10), colLen);
+  data[tabKey].cols.splice(idx, 0, name);
+  // row objects already don't have this key — renders as '' automatically
+  document.getElementById('colAddPanel').classList.remove('open');
+  document.getElementById('newColName').value = '';
+  buildAddRowForm();
+  applyFilters();
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function exportXLSX() {
+  var wb = XLSX.utils.book_new();
+  Object.keys(data).forEach(function(t) {
+    var cols   = data[t].cols;
+    var rows   = data[t].rows;
+    var wsData = [cols].concat(rows.map(function(r) {
+      return cols.map(function(c) { return r[c] || ''; });
+    }));
+    var ws    = XLSX.utils.aoa_to_sheet(wsData);
+    var range = XLSX.utils.decode_range(ws['!ref']);
+    for (var C = range.s.c; C <= range.e.c; C++) {
+      var addr = XLSX.utils.encode_cell({ r: 0, c: C });
+      if (!ws[addr]) continue;
+      ws[addr].s = {
+        font: { bold: true, color: { rgb: 'FFFFFF' }, sz: 11 },
+        fill: { fgColor: { rgb: '185FA5' } },
+        alignment: { horizontal: 'center', wrapText: true }
+      };
+    }
+    ws['!cols'] = cols.map(function(_, i) { return { wch: i < 2 ? 24 : 16 }; });
+    XLSX.utils.book_append_sheet(wb, ws, t.substring(0, 31));
+  });
+  XLSX.writeFile(wb, 'Ready_Reckoner_Dashboard.xlsx');
+}
+
+init();
+</script>
+</body>
+</html>
